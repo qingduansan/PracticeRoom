@@ -28,10 +28,15 @@ node tools/build_apk.js   # 安卓 apk（需要 JDK 17、Android build-tools 与
 
 apk 签名证书（`*.keystore`）不在仓库中；首次构建时会自动生成一个新的。
 
+## 许可证
+
+本项目以 [GPL-3.0](LICENSE) 发布（内置的 Nottingham 曲集整理版为 GPL-3.0）。
+
 ## 第三方素材
 
-- 乐谱渲染：[VexFlow](https://github.com/0xfe/vexflow)（MIT）
-- 键盘 / 贝斯采样：FluidR3_GM SoundFont，经 [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) 预渲染（CC BY 3.0）
+- 乐谱渲染：[VexFlow](https://github.com/0xfe/vexflow) 4.2.5，Copyright (c) 2010 Mohit Muthanna Cheppudira（MIT）
+- 音乐符号字体：[Bravura](https://github.com/steinbergmedia/bravura)，Steinberg Media Technologies（SIL Open Font License 1.1），随 VexFlow 打包
+- 键盘 / 贝斯采样：FluidR3_GM SoundFont（Frank Wen 等），经 [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) 预渲染（CC BY 3.0）
 - 鼓与打击乐采样：[Versilian Community Sample Library](https://github.com/sgossner/VCSL)（CC0 1.0）
-- 内置曲集：Nottingham Music Database，整理版来自 [jukedeck/nottingham-dataset](https://github.com/jukedeck/nottingham-dataset)（GPL-3.0）
-- WebView2 运行库：Microsoft（随 exe 分发）
+- 内置曲集：Nottingham Music Database（Eric Foxley 等整理的传统曲），整理版来自 [jukedeck/nottingham-dataset](https://github.com/jukedeck/nottingham-dataset)（GPL-3.0）
+- WebView2 运行库：Microsoft（WebView2 SDK 允许随应用再分发的 DLL，随 exe 分发）

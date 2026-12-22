@@ -1,0 +1,23 @@
+# 构建产物（exe / apk 发布到 GitHub Releases，不进仓库）
+*.apk
+*.idsig
+*.exe
+*.zip
+android/build/
+desktop/lib/index.html
+
+# 签名证书：绝不上传（另行备份）
+*.keystore
+
+# 个人数据 / 运行时数据
+PracticeRoom_数据/
+PracticeRoom_导出/
+
+# 版权素材与第三方页面
+SoloPractice/
+Wikifonia/
+*.mp4
+*.m4a
+Essential Playlists - iReal Pro*
+吉他十二把位练习.html
+Swing_Metronome_v2_3_Custom_Beats.html

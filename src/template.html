@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice Room 练习室</title>
+<style>
+:root{
+  --series7:#0aac23;
+  --series6:#e24d8b;
+  --series5:#9a6be0;
+  --series4:#c98500;
+  --series3:#199e70;
+  --series2:#d95926;
+  --series:#3987e5; --series-strong:#86b6ef; --heat1:#184f95; --heat2:#256abf; --heat3:#3987e5; --heat4:#86b6ef;
+  --bg:#000; --panel:#0b0b0f; --panel2:#121218; --line:#2a2a33; --text:#d6d6de; --muted:#8a8a96;
+  --ink:#d0d0d0; --accent:#3b44f0; --accent2:#5b66ff; --danger:#ff5c6c; --play:#6f8cff;
+}
+body.light{ --series7:#008a17; --series6:#e24d8b; --series5:#7d4fcf; --series4:#eda100; --series3:#1baf7a; --series2:#eb6834; --series:#2a78d6; --series-strong:#184f95; --heat1:#b7d3f6; --heat2:#6da7ec; --heat3:#2a78d6; --heat4:#184f95; --bg:#f4f4f2; --panel:#ffffff; --panel2:#f0f0f3; --line:#d6d6dc; --text:#1d1d24; --muted:#6a6a74; --ink:#111111; --play:#2f45e0; }
+body.sepia{ --series7:#008a17; --series6:#e24d8b; --series5:#7d4fcf; --series4:#eda100; --series3:#1baf7a; --series2:#eb6834; --series:#2a78d6; --series-strong:#184f95; --heat1:#b7d3f6; --heat2:#6da7ec; --heat3:#2a78d6; --heat4:#184f95; --bg:#efe6d2; --panel:#f7f0df; --panel2:#ebe1c9; --line:#cfc2a3; --text:#3b3020; --muted:#7a6b52; --ink:#2b2214; --play:#9b3d12; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"Lato","Segoe UI","Microsoft YaHei",sans-serif}
+button{font:inherit;color:inherit}
+/* 顶栏 */
+#topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+#topbar .grp{display:flex;align-items:center;gap:6px}
+#topbar .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.btn:hover{border-color:var(--accent2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.primary:hover{background:var(--accent2)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.icon{padding:6px 9px;min-width:34px}
+.btn:disabled{opacity:.4;cursor:default}
+select,input[type=number],input[type=text]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
+input[type=number]{width:70px}
+#zoomVal{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+#title{font-weight:700;margin-right:6px}
+.spacer{flex:1}
+/* 乐谱区 */
+#scoreWrap{padding:18px 18px 80px}
+#scoreHead{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;color:var(--muted);font-size:14px;margin:0 6px 4px}
+#scoreHead b{color:var(--text)}
+#warn{color:#e8a33d;font-size:13px;margin:0 6px}
+#score{width:100%;overflow-x:auto}
+#score svg{display:block}
+#score .vf-stavenote.playing path,#score .vf-stavenote.playing rect,#score .vf-stavenote.playing text{fill:var(--play)!important;stroke:var(--play)}
+#countIn{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:120px;font-weight:800;color:var(--play);opacity:.85;pointer-events:none;display:none;z-index:50}
+/* 设置面板 */
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
+#settings{position:fixed;top:0;right:0;bottom:0;width:min(980px,100vw);background:var(--panel);border-left:1px solid var(--line);z-index:31;display:none;flex-direction:column}
+body.showSettings #overlay{display:block}
+body.showSettings #settings{display:flex}
+#setHead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#setHead h2{margin:0;font-size:18px;flex:1}
+#setBody{display:flex;flex:1;min-height:0}
+#tabs{width:150px;border-right:1px solid var(--line);padding:8px 0;overflow:auto;flex-shrink:0}
+#tabs div{padding:11px 16px;cursor:pointer;color:var(--muted);border-left:3px solid transparent}
+#tabs div.active{color:var(--text);background:var(--panel2);border-left-color:var(--accent)}
+#tabs div .err{color:var(--danger);margin-left:4px}
+#pages{flex:1;overflow:auto;padding:18px 26px 40px}
+.page{display:none}
+.page.active{display:block}
+.page h3{margin:0 0 14px;font-size:20px}
+.page h4{margin:22px 0 10px;font-size:15px}
+.err-msg{color:var(--danger);font-size:14px;margin:6px 0}
+.hint{color:var(--muted);font-size:13px;margin:6px 0;line-height:1.5}
+/* 表格式单选 */
+.gridsel{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:6px;overflow:hidden;max-width:760px}
+.gridsel.c3{grid-template-columns:repeat(3,1fr)}
+.gridsel div{padding:15px 22px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;color:var(--muted);user-select:none}
+.gridsel div:hover{background:var(--panel2);color:var(--text)}
+.gridsel div.sel{background:var(--accent);color:#fff}
+/* 分段按钮 */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex-wrap:wrap}
+.seg div{padding:9px 18px;cursor:pointer;border-right:1px solid var(--line);user-select:none}
+.seg div:last-child{border-right:none}
+.seg div.sel{background:var(--accent);color:#fff;font-weight:700}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+/* 节奏图标 */
+.icons{display:flex;flex-wrap:wrap;gap:10px}
+.ic{width:92px;border:1px solid var(--line);border-radius:7px;cursor:pointer;position:relative;background:var(--panel)}
+.ic .art{height:80px}
+.ic.sel{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+.ic.sel::after{content:"✓";position:absolute;top:-8px;right:-8px;background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center}
+.ic .w{display:none;padding:2px 6px 6px}
+.adv .ic .w{display:block}
+.ic .w input{width:100%}
+.ic .w span{font-size:11px;color:var(--muted)}
+.ic .nm{font-size:11px;color:var(--muted);text-align:center;padding:0 2px 5px;line-height:1.2}
+/* 开关 */
+.switch{position:relative;width:46px;height:26px;display:inline-block}
+.switch input{display:none}
+.switch span{position:absolute;inset:0;background:var(--panel2);border:1px solid var(--line);border-radius:20px;cursor:pointer;transition:.15s}
+.switch span::before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:.15s}
+.switch input:checked+span{background:var(--accent);border-color:var(--accent)}
+.switch input:checked+span::before{transform:translateX(20px);background:#fff}
+/* 音域 */
+.range{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.rcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.rcol .lbl{font-size:13px;color:var(--muted)}
+.updown{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.updown div{padding:10px 14px;cursor:pointer;user-select:none}
+.updown div:hover{background:var(--panel2)}
+.updown div+div{border-top:1px solid var(--line)}
+.accs{display:flex;flex-direction:column;gap:4px}
+.accs div{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:18px}
+.accs div.sel{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+#rangePrev{width:220px;height:190px;background:var(--panel);border-radius:8px}
+.notename{font-weight:700;font-size:16px}
+label.ck{display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer}
+label.ck input{width:18px;height:18px}
+.leaps{display:flex;flex-wrap:wrap;gap:8px}
+.leaps label{border:1px solid var(--line);border-radius:7px;padding:8px 12px;display:flex;gap:6px;align-items:center;cursor:pointer}
+/* 预设 */
+.plist{max-width:760px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.pitem{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pitem:last-child{border-bottom:none}
+.pitem .nm{flex:1;font-weight:600}
+.pitem .ds{color:var(--muted);font-size:12px;font-weight:400;margin-top:3px}
+.pitem.cur{background:var(--panel2)}
+#setFoot{display:flex;gap:10px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 18px;border-radius:8px;z-index:60;display:none}
+#help{color:var(--muted);font-size:12px;margin:24px 6px 0;line-height:1.7}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px}
+@media (max-width:700px){#tabs{width:96px}#tabs div{padding:10px}#pages{padding:14px}.gridsel{grid-template-columns:1fr}}
+
+/* 节奏练习 */
+:root{--rAccent:#e6c084;--rDown:#7ddaf4;--rSub:#d7b2ff;--wave:#6f8cff;--rSilentBg:rgba(255,255,255,.045)}
+body.light,body.sepia{--rAccent:#a8670a;--rDown:#1d6fa5;--rSub:#7b4bb0;--wave:#2f45e0;--rSilentBg:rgba(0,0,0,.05)}
+.hsec{margin:30px 0 12px;font-size:20px}
+.topbarlike{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbarlike .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+#rBpm{width:76px;font-size:18px;font-weight:700;text-align:center}
+.tmr{font-variant-numeric:tabular-nums;color:var(--muted);padding:0 6px}
+.rwrap{padding:18px 22px 60px;max-width:1500px;margin:0 auto}
+.rhead{display:flex;gap:16px;align-items:baseline;margin-bottom:12px;flex-wrap:wrap}
+#rInfo{color:var(--muted)}
+.rstate{font-weight:700;font-size:18px}
+.rstate.silent{color:var(--rSub)}
+#rGrid{display:flex;flex-direction:column;gap:12px}
+.rbar{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.rbar.silent{opacity:.55}
+.rbarno{font-size:12px;color:var(--muted);margin-bottom:4px}
+.rbeats{display:flex;gap:10px}
+.rbeat{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 8px 10px;background:var(--panel2);min-width:0}
+.rbn{font-size:12px;color:var(--muted);margin-bottom:8px}
+.rbeat:first-child .rbn{color:var(--rAccent)}
+.rslots{display:flex;gap:6px;align-items:center;justify-content:space-around}
+.rslot{width:clamp(16px,2.6vw,34px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);cursor:pointer;opacity:.5;transition:transform .06s}
+.rslot.sub{width:clamp(12px,1.9vw,24px)}
+.rslot.on.accent{border-color:var(--rAccent);opacity:1}
+.rslot.on.down{border-color:var(--rDown);opacity:1}
+.rslot.on.sub{border-color:var(--rSub);opacity:1}
+.rslot.hit.accent{background:var(--rAccent);transform:scale(1.25);box-shadow:0 0 14px var(--rAccent)}
+.rslot.hit.down{background:var(--rDown);transform:scale(1.2);box-shadow:0 0 12px var(--rDown)}
+.rslot.hit.sub{background:var(--rSub);transform:scale(1.2);box-shadow:0 0 10px var(--rSub)}
+.rlegend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:10px 2px 16px}
+.rlegend span{display:inline-flex;gap:6px;align-items:center}
+.rsw{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid}
+.rsw.accent{border-color:var(--rAccent);background:var(--rAccent)}.rsw.down{border-color:var(--rDown);background:var(--rDown)}.rsw.sub{border-color:var(--rSub);background:var(--rSub)}
+.rwavecard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+#rWave{width:100%;height:220px;display:block;cursor:grab}
+.lvl{width:120px;height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+#rLevel{height:100%;width:0;background:var(--wave)}
+.gridsel div.dis{opacity:.45}
+body.foreign .wizOnly{display:none}
+/* 即兴伴奏（和弦谱式） */
+:root{--sheet:#f7f3e8;--sheetInk:#1b1b1b;--sheetLine:#1b1b1b;--sheetMuted:#7a7466;--sheetHi:#ffe08a}
+body:not(.light):not(.sepia){--sheet:#121214;--sheetInk:#ececec;--sheetLine:#d8d8d8;--sheetMuted:#8b8b90;--sheetHi:rgba(255,200,60,.22)}
+body.sepia{--sheet:#f3ead2;--sheetInk:#2b2214;--sheetLine:#2b2214;--sheetMuted:#7a6b52;--sheetHi:#f5d37a}
+body.v-band{background:var(--sheet)}
+.bhead{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bnav{background:none;border:none;color:var(--text);font-size:20px;width:38px;height:38px;border-radius:8px;cursor:pointer}
+.bnav:hover{background:var(--panel2)}
+#bHome{font-size:30px;line-height:1}
+.btitle{flex:1;text-align:center;min-width:0}
+#bTitle{font:700 22px/1.2 Georgia,"Times New Roman",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bSub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.bpage{padding:20px 28px 120px;max-width:1500px;margin:0 auto}
+.bsheet{background:var(--sheet);color:var(--sheetInk)}
+#bChart{font-size:100%}
+.brow{display:grid;grid-template-columns:repeat(4,1fr);position:relative;margin-bottom:1.6em}
+.bm{position:relative;min-height:3.6em;border-left:2px solid var(--sheetLine);padding:.35em .35em 0 .55em;display:flex;align-items:flex-end}
+.brow .bm:last-child{border-right:2px solid var(--sheetLine)}
+.bm.final{border-right:5px double var(--sheetLine)!important}
+.bm.now{background:var(--sheetHi)}
+.bm .bchs{display:flex;width:100%;align-items:flex-end;gap:.2em}
+.bc{flex:1;display:flex;align-items:flex-end;cursor:pointer;min-width:0;white-space:nowrap;overflow:visible;color:var(--sheetInk);font-family:Georgia,"Times New Roman",serif;line-height:1}
+.bc:hover .r{text-decoration:underline}
+.bc .r{font-size:2.3em;font-weight:700}
+.bc .a{font-size:1.4em;font-weight:700;align-self:flex-start;margin-top:.15em}
+.bc .q{font-size:1.5em;font-weight:700;margin-left:.02em}
+.bc .s{font-size:1.05em;font-weight:700;align-self:flex-start;margin-left:.05em;margin-top:.05em}
+.bc .bs{font-size:1.3em;font-weight:700;margin-left:.1em;color:var(--sheetInk)}
+.bc.sim{justify-content:center;font-size:2em;color:var(--sheetInk)}
+.bc.nc .r{font-size:1.6em}
+.bsecmk{position:absolute;left:-1.9em;top:.25em;font:800 1.05em/1 Georgia,serif;border:2px solid var(--sheetLine);padding:.12em .28em;background:var(--sheet);color:var(--sheetInk)}
+.bmno{position:absolute;top:.15em;right:.3em;font-size:.62em;color:var(--sheetMuted)}
+.bbar{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line)}
+.bgrp{display:flex;align-items:center;gap:5px}
+.blbl{color:var(--muted);font-size:14px}
+.bsm{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer;color:var(--text);font-weight:600}
+.bsm:hover{border-color:var(--accent2)}
+#bBpm{width:62px;text-align:center;font-weight:700;font-size:16px}
+#bKey{min-width:42px;text-align:center}
+.bplay{width:58px;height:58px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.bplay.on{background:#d24b4b}
+.bstat{min-width:230px;color:var(--muted);font-size:13px;gap:10px}
+.bbeat{font-size:16px;letter-spacing:2px;color:var(--play);min-width:52px}
+.beditbox{display:none;margin-bottom:16px}
+body.bEditing .beditbox{display:block}
+#bChartText{width:100%;min-height:120px;font:15px/1.6 Consolas,monospace;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px}
+.bpop{display:none;position:fixed;right:16px;bottom:90px;z-index:30;width:310px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+body.bMixOpen .bpop{display:block}
+.bmix{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.bmix:last-child{border-bottom:none}
+.bmix b{grid-column:1/-1}
+.bmix select{grid-column:1/-1}
+.bmix .btn{padding:4px 9px}
+.bpreview{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.bpreview .bp{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:Georgia,serif}
+/* 主页模式卡片 */
+.modecards{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:30px}
+.modecard{border:1px solid var(--line);border-radius:16px;padding:28px 24px 22px;background:var(--panel);cursor:pointer;transition:border-color .12s,transform .12s;display:flex;flex-direction:column;min-height:230px}
+.modecard:hover,.modecard:focus{border-color:var(--accent2);transform:translateY(-2px);outline:none}
+.modecard .mi{font-size:52px;line-height:1}
+.modecard .mt{font-size:24px;font-weight:800;margin:18px 0 10px}
+.modecard .md{color:var(--muted);font-size:13.5px;line-height:1.6;flex:1}
+.modecard .ms{margin-top:16px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.hubsec{display:none}
+body[data-hub="sight"] .hubsec[data-mode="sight"],body[data-hub="rhythm"] .hubsec[data-mode="rhythm"],body[data-hub="improv"] .hubsec[data-mode="improv"]{display:block}
+.hubacts{margin:16px 0 14px}
+@media (max-width:640px){.modecards{grid-template-columns:1fr}}
+/* 曲库 */
+.libentry{display:flex;align-items:center;gap:16px;border:1px solid var(--accent2);border-radius:14px;padding:16px 20px;margin:14px 0 4px;cursor:pointer;background:var(--panel)}
+.libentry:hover{background:var(--panel2)}
+.libentry .li{font-size:36px}.libentry .lt{font-weight:800;font-size:18px}.libentry .ls{color:var(--muted);font-size:13px;margin-top:3px}.libentry .lgo{font-size:30px;color:var(--muted)}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:14px}
+.libcard{position:relative;border:1px solid var(--line);border-radius:14px;padding:22px 18px;background:var(--panel);cursor:pointer;text-align:center}
+.libcard:hover{border-color:var(--accent2)}
+.libcard .li{font-size:40px}.libcard .lt{font-weight:800;font-size:17px;margin-top:10px}.libcard .ls{color:var(--muted);font-size:13px;margin-top:4px}
+.libdel{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--muted);cursor:pointer;opacity:0;font-size:14px}
+.libcard:hover .libdel{opacity:1}
+.libtop{margin:0}
+.libtop2{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 10px;display:flex;flex-direction:column;gap:10px}
+#libQ2{width:100%;font-size:15px;padding:9px 12px}
+.libchips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px;background:var(--panel)}
+.chip i{font-style:normal;color:var(--muted);margin-left:6px;font-size:12px}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:#fff}.chip.sel i{color:#dde}
+.libtable{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.librow{display:grid;grid-template-columns:34px 2.2fr 1.4fr 1.6fr 60px;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.librow:hover{background:var(--panel2)}
+.librow.hd{cursor:default;color:var(--muted);font-size:12.5px;background:var(--panel)}
+.librow .t{font-weight:700;font-family:Georgia,"Times New Roman",serif;font-size:15.5px}
+.librow .fav{color:var(--muted);font-size:17px;text-align:center}.librow .fav.on{color:#e6b422}
+.libempty ol{margin:8px 0 14px 18px;padding:0}
+.libdrop{margin-top:14px;border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
+.libdrop.over{border-color:var(--accent2);color:var(--text)}
+.libimport{margin:12px 0}
+/* 安卓 / 电纸书：墨水屏刷新慢——关闭过渡动画与阴影，按钮加大便于触摸 */
+html.android *{transition:none!important;animation:none!important;box-shadow:none!important}
+html.android .btn,html.android .bsm,html.android .bnav{min-height:44px;min-width:44px}
+html.android .modecard:hover,html.android .pcard:hover{transform:none}
+html.android body{-webkit-tap-highlight-color:transparent;user-select:none}
+html.android input,html.android textarea{user-select:text}
+/* 演奏训练 */
+.pfpage{padding:14px 18px 120px}
+#pfScore svg{display:block}
+#pfScore .vf-stavenote.playing path,#pfScore .vf-stavenote.playing rect,#pfScore .vf-stavenote.playing text{fill:var(--play)!important;stroke:var(--play)}
+body.v-performSong{background:var(--bg)}
+#performSong #pfSongTitle{font:700 22px/1.2 Georgia,"Times New Roman",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#performSong #pfSongSub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pfpop{width:300px}
+body.pfMixOpen .pfpop{display:block}
+.bsm.tg.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#pfBpm{width:62px;text-align:center;font-weight:700;font-size:16px}
+#pfChords.on{color:var(--play)}
+.librow.pf{grid-template-columns:34px 2.4fr 1.6fr 1.2fr 110px}
+/* 分页与首字母索引 */
+.azbar{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0 10px;position:sticky;top:0;z-index:4;background:var(--bg);padding:6px 0}
+.az{min-width:30px;text-align:center;padding:5px 6px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;background:var(--panel)}
+.az.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.az.dis{opacity:.3;cursor:default}
+.pager{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 4px}
+.pager .pinfo{color:var(--muted);font-size:13px;min-width:200px;text-align:center}
+.gtag{font-weight:600;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:2px}
+html.android .az{min-width:40px;padding:9px 6px;font-size:15px}
+/* 音高编辑 */
+#pitch{--pe-bg:#0d0f13;--pe-rowB:#121519;--pe-line:#1f242c;--pe-lineC:#39414d;--pe-scale:rgba(57,135,229,.07);--pe-tonic:rgba(57,135,229,.15);--pe-blob:#3987e5;--pe-blobSel:#e76624;--pe-blobTxt:#ffffff;--pe-blobSelTxt:#ffffff;--pe-halo:rgba(0,0,0,.85);--pe-muted:#6b7280;--pe-curve:rgba(255,255,255,.82);--pe-ghost:rgba(255,255,255,.35);--pe-head:#ffffff;--pe-ruler:#16191f;--pe-rulerTxt:#9aa0aa;--pe-keyW:#d9dce2;--pe-keyB:#23272e;--pe-keyTxt:#20242b;--pe-keyBTxt:#c9ccd3;--pe-band:rgba(231,102,36,.10);--pe-selRect:#e76624}
+body.light #pitch{--pe-bg:#fbfbfa;--pe-rowB:#f0f1f4;--pe-line:#e1e3e8;--pe-lineC:#b8bcc6;--pe-scale:rgba(42,120,214,.07);--pe-tonic:rgba(42,120,214,.15);--pe-blob:#2a78d6;--pe-blobSel:#d4561a;--pe-blobTxt:#111111;--pe-blobSelTxt:#111111;--pe-halo:rgba(255,255,255,.92);--pe-muted:#9aa0aa;--pe-curve:rgba(0,0,0,.75);--pe-ghost:rgba(0,0,0,.3);--pe-head:#111111;--pe-ruler:#eceef2;--pe-rulerTxt:#555b66;--pe-keyW:#ffffff;--pe-keyB:#3a3f48;--pe-keyTxt:#20242b;--pe-keyBTxt:#e6e8ec;--pe-band:rgba(212,86,26,.08);--pe-selRect:#d4561a}
+body.sepia #pitch{--pe-bg:#f7f0df;--pe-rowB:#efe6d0;--pe-line:#e0d4b8;--pe-lineC:#bfae88;--pe-scale:rgba(42,120,214,.07);--pe-tonic:rgba(42,120,214,.14);--pe-blob:#2a78d6;--pe-blobSel:#c04f17;--pe-blobTxt:#2b2214;--pe-blobSelTxt:#2b2214;--pe-halo:rgba(247,240,223,.92);--pe-muted:#9c8f75;--pe-curve:rgba(43,34,20,.8);--pe-ghost:rgba(43,34,20,.3);--pe-head:#2b2214;--pe-ruler:#ebe1c9;--pe-rulerTxt:#6b5d45;--pe-keyW:#fbf7ec;--pe-keyB:#4a3f2e;--pe-keyTxt:#2b2214;--pe-keyBTxt:#efe6d2;--pe-band:rgba(192,79,23,.08);--pe-selRect:#c04f17}
+.pebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pebar .btn{padding:5px 10px}
+#pePlay{font-size:16px;padding:6px 16px}
+.pewrap{display:flex;gap:12px;padding:10px 14px;height:calc(100vh - 118px);min-height:420px;box-sizing:border-box}
+.pecol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#peOv{display:block;width:100%;height:38px;border:1px solid var(--line);border-radius:6px;cursor:grab;touch-action:none;flex:none}
+.pecvbox{flex:1;min-height:0;position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#peCv{display:block;width:100%;height:100%;touch-action:none}
+#peBusy{display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:20px;background:rgba(0,0,0,.45);color:#fff}
+#peBusy.on{display:flex}
+.peside{width:280px;flex:none;overflow:auto;display:grid;gap:10px;align-content:start}
+.peside .sopanel{padding:10px 12px}
+.peside .sorow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.peside .sorow+.sorow{margin-top:6px}
+.peside .btn{padding:5px 10px}
+.peBig{font-size:44px;font-weight:700;line-height:1.1}
+.pesl{display:grid;grid-template-columns:1fr 56px;gap:2px 8px;align-items:center;margin-top:10px}
+.pesl label{grid-column:1/3;font-size:13px;color:var(--muted)}.pesl input{width:100%}.pesl span{text-align:right;font-family:Consolas,monospace;font-size:13px}
+.pehelp{font-size:13px;line-height:1.8;color:var(--muted);margin-top:6px}
+#peStatus{color:var(--series4);min-height:1.4em;font-size:14px}
+#peFname{color:var(--muted);flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#peLib{display:none}body.peLibMode #peLib{display:block}body.peLibMode #peMain{display:none}
+#peLib .plist{max-width:none}#peLib .pitem{cursor:pointer}#peLib .pitem:hover{background:var(--panel2)}
+@media (max-width:900px){.pewrap{flex-direction:column;height:auto}.pecol{height:68vh}.peside{width:auto}}
+/* 录音练习：共用布局类（原跟唱循环） */
+.sowrap{padding:14px 18px 40px;max-width:1500px;margin:0 auto;display:grid;gap:12px}
+.sopanel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sopanel canvas{display:block;width:100%;border-radius:6px;cursor:crosshair;touch-action:none}
+.sorow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sorow+.sorow{margin-top:8px}
+.solbl{color:var(--muted);font-size:13px}
+.soval{font-variant-numeric:tabular-nums;font-family:Consolas,monospace;min-width:70px;display:inline-block}
+.sosep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.sowrap .btn{padding:5px 10px}
+table.sokeys td{padding:2px 12px 2px 0;font-size:13px}
+/* 录音练习（跟唱 / 扒带） */
+body.txUseSolo #trans .txOnlyTrans{display:none}
+.txUse .btn{padding:4px 10px}
+#trans{--txCanvas:#111317;--txWave:#6b7280;--txWaveSel:#f0b860;--txSel:rgba(240,160,48,.20);--txLead:rgba(240,160,48,.08);--txAcc:#f0a030;--txMk:#5fb3ff;--txGrid:#2c313b;--txGrid2:#1e2229;--txGridTxt:#5a606b;--txHead:#ffffff;--txView:rgba(255,255,255,.55);--txNote:#86b6ef;--txNoteBg:rgba(57,135,229,.85);--txNoteTxt:#ffffff}
+body.light #trans,body.sepia #trans{--txCanvas:#fbfaf6;--txWave:#9aa0aa;--txWaveSel:#c47a00;--txSel:rgba(220,140,20,.18);--txLead:rgba(220,140,20,.07);--txAcc:#d08000;--txMk:#1d6fa5;--txGrid:#d6d6dc;--txGrid2:#ececef;--txGridTxt:#8a8a96;--txHead:#111;--txView:rgba(0,0,0,.45);--txNote:#2a78d6;--txNoteBg:#2a78d6;--txNoteTxt:#ffffff}
+#txOv{height:56px}#txZm{height:200px}
+#txPlay{font-size:16px;padding:7px 18px}
+#txRate{width:160px}#txVol{width:90px}
+#txSegs{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
+#txSegs .btn{font-family:Consolas,monospace;font-size:12px;padding:3px 8px}
+#txSegs .btn.cur{outline:2px solid var(--accent2)}
+#txStatus{color:var(--series4);min-height:1.4em}
+#txSemi{width:140px}#txCents{width:60px}
+#txNotes{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto}
+.txnote{display:inline-flex}.txnote .btn{font-size:13px;padding:3px 8px}.txnote .btn small{color:var(--muted);font-family:Consolas,monospace}
+.txnote .btn.icon{padding:3px 6px;opacity:.6}.txnote.cur .btn:first-child{outline:2px solid var(--series)}
+.txCurNote{font-size:20px;min-width:60px}
+.soref .btn{padding:4px 7px;font-size:12px}
+.txAnaGrid{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.txAnaTxt{display:grid;gap:6px;min-width:260px;flex:1}
+.txCands{display:flex;flex-wrap:wrap;gap:6px}
+svg.txChroma{max-width:100%;height:auto;display:block}
+svg.txChroma .grid{stroke:var(--line);stroke-width:1}
+svg.txChroma .axis{stroke:var(--muted);stroke-width:1}
+svg.txChroma .mk{fill:var(--series)}svg.txChroma .mk.low{fill:var(--series4)}
+svg.txChroma .hit{fill:transparent;cursor:pointer}
+svg.txChroma .bar:hover .mk,svg.txChroma .bar:focus .mk{opacity:.75}
+svg.txChroma .lbl,svg.txChroma .val{fill:var(--muted);font-size:11px;text-anchor:middle;font-family:Consolas,monospace}
+.txLowKey{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--series4);vertical-align:-1px}
+#txFname{color:var(--muted);flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#txLib{display:none}
+body.txLibMode #txLib{display:block}body.txLibMode #txMain{display:none}
+#txLib .plist{max-width:none}
+#txLib .pitem{cursor:pointer}#txLib .pitem:hover{background:var(--panel2)}
+/* 页面切换 */
+#home,#hub,#practice,#stats,#rhythm,#band,#library,#perform,#performSong,#trans,#pitch{display:none}
+body.v-home #home,body.v-practice #practice,body.v-stats #stats,body.v-rhythm #rhythm,body.v-band #band,body.v-hub #hub,body.v-library #library,body.v-perform #perform,body.v-performSong #performSong,body.v-trans #trans,body.v-pitch #pitch{display:block}
+.homeIn{max-width:900px;margin:0 auto;padding:40px 24px 60px}
+.homeIn.wide{max-width:1100px}
+.homeIn h1{font-size:30px;margin:0 0 6px}
+.homeIn h3{margin:28px 0 12px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.pcard{border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;background:var(--panel)}
+.pcard:hover{border-color:var(--accent2)}
+.pcard .t{font-weight:700;font-size:16px;margin-bottom:6px}
+.pcard .d{color:var(--muted);font-size:12.5px;line-height:1.5}
+.btn.big{padding:11px 18px;font-size:15px}
+#timer{font-variant-numeric:tabular-nums;color:var(--muted);padding:0 6px}
+#timer.paused{opacity:.5}
+/* 向导 */
+.wizOnly{display:none}
+body.wizard .wizOnly{display:inline}
+body.wizard .normalOnly{display:none}
+.spacer{flex:1}
+body.wizard #tabs div{pointer-events:none}
+body.wizard #tabs div.done{color:var(--text)}
+/* 统计 */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:18px 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.tile .l{font-size:13px;color:var(--muted)}
+.tile .v{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--muted);margin-top:2px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--panel);margin:14px 0}
+.card h4{margin:0 0 2px;font-size:15px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .bar.s1{fill:var(--series)}
+.chart .bar.s2{fill:var(--series2)}
+.chart .bar.today{opacity:1}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin:4px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+.legend .sw.s1{background:var(--series)}.legend .sw.s2{background:var(--series2)}.legend .sw.s3{background:var(--series3)}.legend .sw.s4{background:var(--series4)}
+.chart .bar.s4{fill:var(--series4)}
+.chart .bar.s3{fill:var(--series3)}
+.chart .bar.s5{fill:var(--series5)}.legend .sw.s5{background:var(--series5)}
+.chart .bar.s6{fill:var(--series6)}.legend .sw.s6{background:var(--series6)}
+.chart .bar.s7{fill:var(--series7)}.legend .sw.s7{background:var(--series7)}
+.chart .hit:hover+.bar,.chart .bar:hover{opacity:.8}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px}
+.chart .lbl{fill:var(--text);font-size:11px}
+.heat rect.c0{fill:var(--panel2)}
+#tip{position:fixed;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:12.5px;z-index:80;display:none;white-space:nowrap}
+#tip b{font-size:14px}
+table.st{border-collapse:collapse;width:100%;font-size:13px}
+table.st td,table.st th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+table.st th{color:var(--muted);font-weight:600}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body class="v-home">
+<!-- 启动页 -->
+<div id="home">
+  <div class="homeIn">
+    <div class="row" style="margin:0 0 4px"><h1 style="flex:1;margin:0">🎵 Practice Room <span style="font-weight:400;color:var(--muted);font-size:.7em">练习室</span></h1>
+      <button class="btn" id="btnHomeStats">📊 训练统计</button>
+      <button class="btn icon" id="btnTheme0" title="切换主题">🌙</button></div>
+    <div class="hint" id="todayLine"></div>
+    <div class="modecards">
+      <div class="modecard" data-mode="sight" tabindex="0"><div class="mi">🎼</div><div class="mt">视奏训练</div><div class="md">随机生成五线谱：吉他 / 贝斯，单声部、双声部、和弦，自定义节奏、调号、拍号、音域</div><div class="ms" id="msSight"></div></div>
+      <div class="modecard" data-mode="rhythm" tabindex="0"><div class="mi">🥁</div><div class="mt">节奏训练</div><div class="md">多种节奏型的节拍器，响 / 停循环，麦克风复盘早晚与稳定度</div><div class="ms" id="msRhythm"></div></div>
+      <div class="modecard" data-mode="perform" tabindex="0"><div class="mi">🎹</div><div class="mt">演奏训练</div><div class="md">真实曲目的五线谱：传统曲集 + 你本机导入的曲谱，鼓 / 贝斯 / 键盘伴奏可单独静音，也可只开节拍器</div><div class="ms" id="msPerform"></div></div>
+      <div class="modecard" data-mode="improv" tabindex="0"><div class="mi">🎷</div><div class="mt">即兴训练</div><div class="md">输入和弦进行，键盘、贝斯、鼓自动伴奏，多种风格，逐轮移调 / 加速</div><div class="ms" id="msImprov"></div></div>
+      <div class="modecard" data-mode="trans" tabindex="0"><div class="mi">🎧</div><div class="mt">录音练习（跟唱 / 扒带）</div><div class="md">导入录音：A/B 循环、变速不变调、乐句分段、跟唱模式（听一遍 → 静音一遍）、移调；扒带用法另有频段过滤（突出贝斯 / 消除中置）、和弦标注、A–B 音高分析与参考音</div><div class="ms" id="msTrans"></div></div>
+      <div class="modecard" data-mode="pitch" tabindex="0"><div class="mi">🎤</div><div class="mt">音高编辑</div><div class="md">像 Melodyne 一样把单声部录音拆成音符：大号音名、音准偏差、音高曲线；拖动改音高、校正音准与颤音，导出 WAV / MIDI</div><div class="ms" id="msPitch"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 模式子页：预设选择 -->
+<div id="hub">
+  <div class="homeIn wide">
+    <div class="row" style="margin:0 0 6px"><button class="btn" id="hubBack">← 主页</button><h2 id="hubTitle" style="margin:0;flex:1"></h2></div>
+    <div class="hint" id="hubLine"></div>
+    <div class="hubsec" data-mode="sight">
+      <div class="row hubacts"><button class="btn primary" id="btnWizard">🧭 一步步设置新练习</button><button class="btn" id="btnHomeSettings">⚙ 设置与预设管理</button></div>
+      <div id="homePresets" class="hgrid"></div>
+    </div>
+    <div class="hubsec" data-mode="rhythm">
+      <div class="row hubacts"><button class="btn primary" id="btnRhyWizard">🧭 自定义新节奏练习</button><button class="btn" id="btnRhyManage">⚙ 节奏预设管理</button></div>
+      <div id="rhyPresets" class="hgrid"></div>
+    </div>
+    <div class="hubsec" data-mode="improv">
+      <div class="libentry" id="btnLibrary" tabindex="0"><div class="li">📚</div><div style="flex:1"><div class="lt">iReal 曲库</div><div class="ls" id="libEntrySub">导入 iReal Pro 歌单，按风格 / 歌单浏览上千首标准曲的和弦进行</div></div><div class="lgo">›</div></div>
+      <div class="row hubacts"><button class="btn primary" id="btnBandNew">📝 输入新的和弦进行</button><button class="btn" id="btnBandManage">⚙ 伴奏预设管理</button></div>
+      <h4 style="margin:6px 0 10px">我的和弦进行 / 内置练习进行</h4>
+      <div id="bandPresets" class="hgrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 练习页 -->
+<div id="practice">
+  <div id="topbar">
+    <button class="btn icon" id="btnHome" title="返回主页（Esc）">⌂</button>
+    <button class="btn primary" id="btnNew" title="换一组谱子（空格 / N）">🎲 换一组</button>
+    <div class="sep"></div>
+    <button class="btn" id="btnPlay" title="播放（P）">▶ 播放</button>
+    <button class="btn" id="btnMetro" title="节拍器（M）">🥁 节拍器</button>
+    <span id="bpmLbl">♩=</span><input type="number" id="qBpm" min="20" max="300" title="速度">
+    <div class="sep"></div>
+    <button class="btn icon" id="zoomOut" title="缩小（-）">－</button>
+    <span id="zoomVal">100%</span>
+    <button class="btn icon" id="zoomIn" title="放大（+）">＋</button>
+    <button class="btn icon" id="zoomFit" title="恢复默认 180%（0 键）">⟲</button>
+    <span class="spacer"></span>
+    <span id="timer" title="本次练习计时（切到其他窗口时自动暂停）">⏱ 0:00</span>
+    <button class="btn icon" id="btnTheme" title="切换主题：深色 / 浅色 / 护眼">🌙</button>
+    <button class="btn icon" id="btnFull" title="全屏（F）">⛶</button>
+  </div>
+  <div id="scoreWrap">
+    <div id="warn"></div>
+    <div id="score"></div>
+  </div>
+</div>
+
+<!-- 节奏练习页 -->
+<div id="rhythm">
+  <div id="rtopbar" class="topbarlike">
+    <button class="btn icon" id="rHome" title="返回主页（Esc）">⌂</button>
+    <button class="btn primary" id="rPlay" title="开始 / 停止（空格）">▶ 开始</button>
+    <div class="sep"></div>
+    <span id="rBpmLbl">♩=</span>
+    <button class="btn icon" id="rBpmDn" title="减速（↓）">－</button>
+    <input type="number" id="rBpm" min="20" max="400" title="速度">
+    <button class="btn icon" id="rBpmUp" title="加速（↑）">＋</button>
+    <button class="btn" id="rTap" title="跟拍点击测速（T）">TAP</button>
+    <div class="sep"></div>
+    <button class="btn" id="rSettings">⚙ 节奏 / 循环 / 音色</button>
+    <button class="btn" id="rMic" title="开启麦克风，显示振幅并复盘">🎤 麦克风</button>
+    <button class="btn" id="rReview" disabled title="停止后查看复盘">📈 复盘</button>
+    <span class="spacer"></span>
+    <span id="timer2" class="tmr">⏱ 0:00</span>
+    <button class="btn icon" id="btnTheme2" title="切换主题">🌙</button>
+    <button class="btn icon" id="btnFull2" title="全屏">⛶</button>
+  </div>
+  <div class="rwrap">
+    <div class="rhead"><span id="rInfo"></span><span id="rState" class="rstate">准备就绪</span></div>
+    <div id="rGrid"></div>
+    <div class="rlegend"><span><i class="rsw accent"></i>每小节第一拍</span><span><i class="rsw down"></i>正拍</span><span><i class="rsw sub"></i>细分 / 反拍</span><span class="hint" style="margin:0">点击格子可单独开关</span></div>
+    <div class="rwavecard">
+      <div class="row" style="margin:0 0 6px"><b style="flex:1">麦克风振幅</b><span class="hint" style="margin:0">实线 = 节拍器发声；虚线 = 静音小节中本该响的位置；● = 检测到的起音</span><div class="lvl"><div id="rLevel"></div></div></div>
+      <canvas id="rWave"></canvas>
+    </div>
+    <div id="rReviewBox" class="card" style="display:none"></div>
+  </div>
+</div>
+
+<!-- 即兴伴奏页（和弦谱式布局：上方标题栏、中间和弦谱、底部播放条） -->
+<div id="band">
+  <div class="bhead">
+    <button class="bnav" id="bHome" title="返回（Esc）">‹</button>
+    <div class="btitle"><div id="bTitle"></div><div id="bSub"></div></div>
+    <button class="bnav" id="bEditToggle" title="编辑和弦">✎</button>
+    <button class="bnav" id="bSettings" title="设置">⚙</button>
+    <button class="bnav" id="bMixBtn" title="混音">☰</button>
+    <button class="bnav" id="btnTheme3" title="主题">🌙</button>
+    <button class="bnav" id="btnFull3" title="全屏">⛶</button>
+  </div>
+  <div class="bpage">
+    <div class="beditbox"><textarea id="bChartText" spellcheck="false"></textarea><div id="bErr" class="err-msg"></div><div class="hint">改完点击文本框外任意位置生效。语法说明见“设置 → 和弦进行”。</div></div>
+    <div class="bsheet"><div id="bChart"></div></div>
+  </div>
+  <div id="bMixPop" class="bpop"><div class="row" style="margin:0 0 6px"><b style="flex:1">混音</b><button class="btn icon" id="bMixClose">✕</button></div><div id="bMixer"></div></div>
+  <div class="bbar">
+    <div class="bgrp">
+      <select id="bStyleSel" title="风格"></select>
+    </div>
+    <div class="bgrp">
+      <span class="blbl">♩</span><button class="bsm" id="bBpmDn">－</button><input type="number" id="bBpm" min="30" max="320" title="速度"><button class="bsm" id="bBpmUp">＋</button>
+    </div>
+    <div class="bgrp">
+      <span class="blbl">调</span><button class="bsm" id="bTrDn" title="降半音（↓）">♭</button><b id="bKey"></b><button class="bsm" id="bTrUp" title="升半音（↑）">♯</button>
+    </div>
+    <button class="bplay" id="bPlay" title="开始 / 停止（空格）">▶</button>
+    <div class="bgrp bstat"><span id="bBeat" class="bbeat"></span><span id="bStatus"></span></div>
+    <div class="bgrp">
+      <button class="bsm" id="bZoomOut" title="缩小（-）">A－</button><button class="bsm" id="bZoomIn" title="放大（+）">A＋</button>
+      <button class="bsm" id="bMidi" title="导出 MIDI">MIDI</button>
+      <span id="timer3" class="tmr">⏱ 0:00</span>
+    </div>
+  </div>
+</div>
+
+<!-- iReal 曲库 -->
+<div id="library">
+  <div class="homeIn wide">
+    <div class="row" style="margin:0 0 10px"><button class="btn" id="libHome">← 即兴训练</button><h2 style="margin:0;flex:1">📚 iReal 曲库</h2></div>
+    <div id="libBody"></div>
+  </div>
+</div>
+
+<!-- 演奏训练：曲库 -->
+<div id="perform">
+  <div class="homeIn wide">
+    <div class="row" style="margin:0 0 10px"><button class="btn" id="pfLibHome">← 返回</button><h2 id="pfTitle" style="margin:0;flex:1">🎹 演奏训练</h2>
+      <button class="btn" id="pfImport" title="导入 .mxl / .musicxml / .xml / .abc 文件（只保存在本机）">＋ 导入曲谱文件</button><input type="file" id="pfFile" multiple accept=".mxl,.musicxml,.xml,.abc" style="display:none"></div>
+    <div id="pfBody"></div>
+  </div>
+</div>
+
+<!-- 演奏训练：曲谱页 -->
+<div id="performSong">
+  <div class="bhead">
+    <button class="bnav" id="pfSongBack" title="返回曲库（Esc）">‹</button>
+    <div class="btitle"><div id="pfSongTitle"></div><div id="pfSongSub"></div></div>
+    <button class="bnav" id="pfChords" title="显示 / 隐藏和弦名">𝄢</button>
+    <button class="bnav" id="pfMixBtn" title="混音">☰</button>
+    <button class="bnav" id="btnTheme4" title="主题">🌙</button>
+    <button class="bnav" id="btnFull4" title="全屏">⛶</button>
+  </div>
+  <div class="pfpage"><div id="pfWarn" class="hint" style="color:#e8a33d"></div><div id="pfScore"></div></div>
+  <div id="pfMixPop" class="bpop pfpop"><div class="row" style="margin:0 0 6px"><b style="flex:1">混音</b><button class="btn icon" id="pfMixClose">✕</button></div><div id="pfMixer"></div>
+    <select id="pfMelInst" style="width:100%;margin-top:8px"></select>
+    <select id="pfStyle" style="width:100%;margin-top:8px"></select></div>
+  <div class="bbar">
+    <div class="bgrp"><select id="pfInst" title="乐器（吉他 / 贝斯谱比实际音高八度）"></select></div>
+    <div class="bgrp"><span class="blbl">♩</span><button class="bsm" id="pfBpmDn">－</button><input type="number" id="pfBpm" min="30" max="320"><button class="bsm" id="pfBpmUp">＋</button></div>
+    <div class="bgrp"><span class="blbl">调</span><button class="bsm" id="pfTrDn" title="降半音">♭</button><button class="bsm" id="pfTrUp" title="升半音">♯</button>
+      <span class="blbl">八度</span><button class="bsm" id="pfOctDn">↓</button><button class="bsm" id="pfOctAuto" title="自动选择八度">自动</button><button class="bsm" id="pfOctUp">↑</button></div>
+    <button class="bplay" id="pfPlay" title="播放 / 停止（空格）">▶</button>
+    <div class="bgrp"><button class="bsm tg" id="pfAcc" title="伴奏（鼓 / 贝斯 / 键盘）">伴奏</button><button class="bsm tg" id="pfMetro" title="节拍器（M）">节拍器</button><button class="bsm tg" id="pfMel" title="播放旋律示范">示范</button><button class="bsm tg" id="pfLoop" title="循环播放">循环</button></div>
+    <div class="bgrp bstat"><span id="pfStat"></span><button class="bsm" id="pfZoomOut">A－</button><span id="pfZoomVal" class="blbl"></span><button class="bsm" id="pfZoomIn">A＋</button><span id="timer4" class="tmr">⏱ 0:00</span></div>
+  </div>
+</div>
+
+<!-- 录音练习（跟唱 / 扒带） -->
+<div id="trans">
+  <div class="topbarlike">
+    <button class="btn icon" id="txHome" title="返回主页（Esc）">⌂</button>
+    <b>🎧 录音练习</b>
+    <span class="txUse"><button class="btn" id="txUseSolo" title="精简界面：循环、分段、跟唱模式、移调">🎤 跟唱</button><button class="btn" id="txUseTrans" title="全部面板：频段过滤、和弦标注、音高分析">🎧 扒带</button></span>
+    <span id="txFname"></span>
+    <button class="btn" id="txLibBtn">📂 曲目</button>
+    <button class="btn" id="txOpen">＋ 导入音频</button><input type="file" id="txFile" multiple accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.aac,.mp4" style="display:none">
+    <span id="timer6" class="tmr">⏱ 0:00</span>
+    <button class="btn icon" id="btnTheme6" title="切换主题">🌙</button>
+    <button class="btn icon" id="btnFull6" title="全屏（F）">⛶</button>
+  </div>
+  <div id="txLib" class="homeIn wide">
+    <div class="row" style="margin:0 0 10px"><h2 style="margin:0;flex:1">📂 我的录音</h2><button class="btn" id="txLibBack">返回当前曲目</button></div>
+    <div class="hint">音频只保存在本机（程序数据目录），不会上传。每首录音的 A/B 区间、分段、标注、速度、移调会单独记住，跟唱和扒带共用。</div>
+    <div id="txLibList" class="plist" style="margin-top:12px"></div>
+  </div>
+  <div id="txMain" class="sowrap">
+    <div class="sopanel">
+      <canvas id="txOv"></canvas>
+      <div class="sorow" style="margin-top:6px">
+        <span class="solbl">全曲概览：点击跳转视图</span><span class="spacer"></span>
+        <span class="solbl">视窗长度</span>
+        <button class="btn" data-zoom="8">8s</button><button class="btn" data-zoom="15">15s</button><button class="btn" data-zoom="30">30s</button><button class="btn" data-zoom="60">60s</button>
+      </div>
+    </div>
+    <div class="sopanel">
+      <canvas id="txZm"></canvas>
+      <div class="sorow" style="margin-top:6px"><span class="solbl">拖动 = 新建循环区间；拖橙色边缘 = 微调；单击 = 跳转；滚轮 = 平移（Ctrl+滚轮缩放）</span></div>
+    </div>
+    <div class="sopanel">
+      <div class="sorow">
+        <button class="btn primary" id="txPlay">▶ 播放</button>
+        <button class="btn" id="txToA" title="R">⏮ 回到起点</button>
+        <span class="solbl">当前</span><span class="soval" id="txNow">0:00.00</span>
+        <div class="sosep"></div>
+        <button class="btn on" id="txLoop" title="L">🔁 循环</button>
+        <span class="solbl">A</span><button class="btn" data-nudge="a,-0.1">−</button><span class="soval" id="txA">-</span><button class="btn" data-nudge="a,0.1">+</button>
+        <span class="solbl">B</span><button class="btn" data-nudge="b,-0.1">−</button><span class="soval" id="txB">-</span><button class="btn" data-nudge="b,0.1">+</button>
+        <span class="solbl">长度</span><span class="soval" id="txLen">-</span>
+        <span class="solbl">已循环</span><span class="soval" id="txCnt">0</span>
+      </div>
+      <div class="sorow">
+        <span class="solbl">速度</span><input type="range" id="txRate" min="0.4" max="1.2" step="0.05" value="1"><span class="soval" id="txRateV">100%</span>
+        <button class="btn" data-rate="0.6">60%</button><button class="btn" data-rate="0.75">75%</button><button class="btn" data-rate="0.85">85%</button><button class="btn" data-rate="1">100%</button>
+        <span class="solbl">(变速不变调)</span>
+        <div class="sosep"></div>
+        <span class="solbl">提前量</span><input type="number" id="txLead" min="0" max="10" step="0.5" value="0"><span class="solbl">s</span>
+        <span class="solbl">循环间隔</span><input type="number" id="txGap" min="0" max="30" step="0.5" value="0"><span class="solbl">s</span>
+        <button class="btn" id="txEcho" title="E">🎤 跟唱模式（听一遍→静音一遍）</button>
+        <span class="solbl">音量</span><input type="range" id="txVol" min="0" max="1" step="0.05" value="1">
+      </div>
+      <div class="sorow">
+        <span class="solbl">移调</span><button class="btn" data-semi="-1">♭</button><input type="range" id="txSemi" min="-12" max="12" step="1" value="0"><button class="btn" data-semi="1">♯</button><span class="soval" id="txSemiV" style="min-width:34px">0</span><span class="solbl">半音</span><button class="btn" data-semi="0">还原</button>
+        <span class="solbl">微调</span><input type="number" id="txCents" min="-50" max="50" step="1" value="0"><span class="solbl">音分</span>
+        <span class="txOnlyTrans"><span class="sosep" style="display:inline-block;vertical-align:middle"></span> <span class="solbl">听</span> <select id="txEq"></select></span>
+      </div>
+      <div class="sorow"><span id="txStatus"></span></div>
+    </div>
+    <div class="sopanel">
+      <div class="sorow">
+        <b>分段</b>
+        <span class="solbl">播放时按 <kbd>M</kbd> 在每个乐句 / 段落开头打点，相邻两点之间就是一个可循环的片段</span>
+        <span class="spacer"></span>
+        <button class="btn" id="txJoin" title="把当前片段与下一段合并播放（J）">⇔ 连下一段</button>
+        <button class="btn" id="txDelMk">删除最近标记</button>
+        <button class="btn" id="txClrMk">清空标记</button>
+      </div>
+      <div class="sorow"><div id="txSegs"></div></div>
+    </div>
+    <div class="sopanel txOnlyTrans">
+      <div class="sorow">
+        <b>和弦 / 文字标注</b>
+        <span class="solbl">当前</span><b class="txCurNote" id="txCurNote">—</b>
+        <button class="btn" id="txNoteAt" title="K">＋ 在当前时间标注</button>
+        <input type="text" id="txNoteIn" placeholder="和弦或文字，回车（记在当前时间）" style="width:240px">
+        <span class="spacer"></span>
+        <button class="btn" id="txNoteExp">导出 txt</button>
+        <button class="btn" id="txNoteClr">清空标注</button>
+      </div>
+      <div class="sorow"><div id="txNotes"></div></div>
+    </div>
+    <div class="sopanel txOnlyTrans">
+      <div class="sorow">
+        <b>音高分析 / 参考音</b>
+        <button class="btn primary" id="txAnaBtn" title="A">分析 A–B</button>
+        <span class="spacer"></span>
+        <span class="solbl">参考音</span><select id="txRefInst"></select>
+        <select id="txRefOct"><option value="2">低八度</option><option value="3" selected>中</option><option value="4">高八度</option></select>
+        <span class="soref"><button class="btn" data-ref="0">C</button><button class="btn" data-ref="1">D♭</button><button class="btn" data-ref="2">D</button><button class="btn" data-ref="3">E♭</button><button class="btn" data-ref="4">E</button><button class="btn" data-ref="5">F</button><button class="btn" data-ref="6">F♯</button><button class="btn" data-ref="7">G</button><button class="btn" data-ref="8">A♭</button><button class="btn" data-ref="9">A</button><button class="btn" data-ref="10">B♭</button><button class="btn" data-ref="11">B</button></span>
+      </div>
+      <div id="txAna" style="margin-top:8px"></div>
+    </div>
+    <div class="sopanel">
+      <details>
+        <summary>快捷键</summary>
+        <table class="sokeys">
+          <tr><td><kbd>Space</kbd></td><td>播放 / 暂停</td><td><kbd>R</kbd></td><td>回到循环起点</td></tr>
+          <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>把当前时间设为 A / B</td><td><kbd>L</kbd></td><td>开关循环</td></tr>
+          <tr><td><kbd>M</kbd></td><td>在当前位置打乐句标记</td><td><kbd>N</kbd> / <kbd>P</kbd></td><td>下一段 / 上一段</td></tr>
+          <tr><td><kbd>Z</kbd> <kbd>X</kbd></td><td>A 左移 / 右移 0.1s（Shift = 0.02s）</td><td><kbd>C</kbd> <kbd>V</kbd></td><td>B 左移 / 右移 0.1s（Shift = 0.02s）</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>后退 / 前进 2s（Shift = 0.5s）</td><td><kbd>-</kbd> <kbd>=</kbd></td><td>减速 / 加速 5%</td></tr>
+          <tr><td><kbd>E</kbd></td><td>跟唱模式开关</td><td><kbd>J</kbd></td><td>当前段连下一段</td></tr>
+          <tr><td><kbd>K</kbd></td><td>在当前时间标注和弦 / 文字（扒带）</td><td><kbd>A</kbd></td><td>分析 A–B 区间（扒带）</td></tr>
+          <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>移调 −1 / +1 半音</td><td></td><td></td></tr>
+        </table>
+      </details>
+    </div>
+  </div>
+</div>
+<div id="pitch">
+  <div class="topbarlike">
+    <button class="btn icon" id="peHome" title="返回主页（Esc）">⌂</button>
+    <b>🎤 音高编辑</b>
+    <span id="peFname"></span>
+    <button class="btn" id="peLibBtn">📂 曲目</button>
+    <button class="btn" id="peOpen">＋ 导入音频</button><input type="file" id="peFile" multiple accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.aac,.mp4" style="display:none">
+    <span id="timer7" class="tmr">⏱ 0:00</span>
+    <button class="btn icon" id="btnTheme7" title="切换主题">🌙</button>
+    <button class="btn icon" id="btnFull7" title="全屏（F）">⛶</button>
+  </div>
+  <div id="peLib" class="homeIn wide">
+    <div class="row" style="margin:0 0 10px"><h2 style="margin:0;flex:1">📂 音高编辑曲目</h2><button class="btn" id="peLibBack">返回当前曲目</button></div>
+    <div class="hint">适合单声部录音：人声、吉他 / 贝斯的单音旋律、管乐。和弦或多件乐器同时发声时检测不准。音频和编辑只保存在本机。</div>
+    <div id="peLibList" class="plist" style="margin-top:12px"></div>
+  </div>
+  <div id="peMain">
+    <div class="pebar">
+      <button class="btn primary" id="pePlay">▶ 播放</button>
+      <button class="btn" id="peToStart" title="Home">⏮</button>
+      <span class="soval" id="peNow">0:00.00</span>
+      <button class="btn" id="peBypass" title="B：对比原声">听：修改后</button>
+      <button class="btn" id="peLoop" title="L：循环所选音符">🔁 循环所选</button>
+      <button class="btn" id="peFollow">跟随播放</button>
+      <button class="btn" id="peAud" title="点音符时试听">点选试听</button>
+      <div class="sosep"></div>
+      <span class="solbl">调</span><select id="peKey"></select><button class="btn" id="peKeyAuto">自动识别</button>
+      <span class="solbl">音名</span><select id="peFont"><option value="0">不显示</option><option value="18">小</option><option value="26">大</option><option value="34">特大</option><option value="44">超大</option></select>
+      <button class="btn" id="peCents">显示偏差</button>
+      <div class="sosep"></div>
+      <span class="solbl">时间</span><button class="btn" data-zt="0.8">−</button><button class="btn" data-zt="1.25">＋</button>
+      <span class="solbl">音高</span><button class="btn" data-zr="0.85">−</button><button class="btn" data-zr="1.18">＋</button>
+      <button class="btn" id="peFit">全曲</button>
+      <span class="spacer"></span>
+      <button class="btn" id="peUndo" title="Ctrl+Z">↶ 撤销</button><button class="btn" id="peRedo" title="Ctrl+Y">↷ 重做</button>
+    </div>
+    <div class="pewrap">
+      <div class="pecol"><div class="pecvbox"><canvas id="peCv"></canvas><div id="peBusy"></div></div><canvas id="peOv" title="拖动方框 = 左右移动；点击 = 跳到那里"></canvas></div>
+      <div class="peside">
+        <div class="sopanel" id="peInfo"></div>
+        <div class="sopanel">
+          <div class="solbl" id="peScope"></div>
+          <div class="pesl"><label>音高中心校正</label><input type="range" id="peCC" min="0" max="100" step="1" value="0"><span id="peCCv">0%</span></div>
+          <div class="sorow"><span class="solbl">吸附到</span><select id="peSnap"><option value="semi">最近的半音</option><option value="scale">调内音</option></select><button class="btn" id="peQ" title="Q / 双击音符">全部校正</button></div>
+          <div class="pesl"><label>音高漂移校正</label><input type="range" id="peDC" min="0" max="100" step="1" value="0"><span id="peDCv">0%</span></div>
+          <div class="pesl"><label>颤音 / 起伏幅度</label><input type="range" id="peMod" min="0" max="200" step="1" value="100"><span id="peModv">100%</span></div>
+          <div class="pesl"><label>音量</label><input type="range" id="peGain" min="-24" max="12" step="1" value="0"><span id="peGainv">0 dB</span></div>
+        </div>
+        <div class="sopanel">
+          <div class="sorow"><button class="btn" id="peUp" title="↑">升半音</button><button class="btn" id="peDn" title="↓">降半音</button><button class="btn" id="peMute" title="Delete">静音</button></div>
+          <div class="sorow"><button class="btn" id="peSplit" title="S：在鼠标 / 播放位置拆分">拆分</button><button class="btn" id="peMerge" title="J">合并</button><button class="btn" id="peReset">还原</button></div>
+          <div class="sorow"><span class="solbl">参考音</span><select id="peRefInst"></select><button class="btn" id="peRef">弹所选音</button></div>
+        </div>
+        <div class="sopanel">
+          <div class="sorow"><span class="solbl">乐器</span><select id="peRange"></select></div>
+          <div class="sorow"><span class="solbl">音符拆分</span><select id="peSens"></select></div>
+          <div class="sorow"><button class="btn" id="peRedetect">重新检测音高</button></div>
+          <div class="sorow"><button class="btn" id="peExpWav">导出 WAV</button><button class="btn" id="peExpMid">导出 MIDI</button></div>
+        </div>
+        <div class="sopanel">
+          <details><summary>操作说明</summary>
+            <div class="pehelp">
+              点音符选中，Shift / Ctrl 加选，拖空白处框选，Ctrl+A 全选<br>
+              上下拖动音符 = 按半音改音高（按住 Alt 不吸附）<br>
+              双击音符 / Q = 吸附到半音<br>
+              ↑ ↓ 半音（Shift 10 音分），← → 上一个 / 下一个音符<br>
+              S 拆分，J 合并，Delete 静音，B 对比原声，L 循环<br>
+              点顶部时间尺跳转，点左侧琴键听参考音<br>
+              <b>左右移动</b>：拖动下方概览条的方框；或按住鼠标右键 / 中键在谱面上拖动（上下左右都可以）；或 Shift+滚轮、触控板左右滑<br>
+              滚轮上下移动，Ctrl+滚轮缩放时间，Alt+滚轮缩放音高<br>
+              Ctrl+Z / Ctrl+Y 撤销 / 重做
+            </div>
+          </details>
+        </div>
+        <div id="peStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 统计页 -->
+<div id="stats">
+  <div class="homeIn wide">
+    <div class="row"><button class="btn" id="btnStatsBack">← 返回</button><h2 style="margin:0">📊 训练统计</h2></div>
+    <div id="statsBody"></div>
+  </div>
+</div>
+<div id="tip"></div>
+<div id="countIn"></div>
+
+<div id="overlay"></div>
+<div id="settings">
+  <div id="setHead"><h2>设置</h2><span class="hint" id="setNote">修改会立即生效</span><button class="btn" id="btnClose">完成</button></div>
+  <div id="setBody">
+    <div id="tabs"></div>
+    <div id="pages"></div>
+  </div>
+  <div id="setFoot">
+    <span class="normalOnly"><button class="btn" id="btnSavePreset">保存到当前预设</button></span>
+    <button class="btn" id="btnSaveAs2">存为新预设…</button>
+    <span class="spacer"></span>
+    <span class="normalOnly"><button class="btn" id="btnReset">恢复默认</button></span>
+    <span class="wizOnly"><button class="btn" id="btnWizPrev">← 上一步</button></span>
+    <span class="wizOnly"><button class="btn primary" id="btnWizNext">下一步 →</button></span>
+    <button class="btn primary" id="btnClose2">开始练习</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>/*@@PLATFORM@@*/</script>
+<script>/*@@VEXFLOW@@*/</script>
+<script>/*@@GEN@@*/</script>
+<script>/*@@RENDER@@*/</script>
+<script>/*@@AUDIO@@*/</script>
+<script>/*@@STATS@@*/</script>
+<script>/*@@RSAMPLES@@*/</script>
+<script>/*@@RCORE@@*/</script>
+<script>/*@@RAUDIO@@*/</script>
+<script>/*@@RAPP@@*/</script>
+<script>/*@@BSAMPLES@@*/</script>
+<script>/*@@BCORE@@*/</script>
+<script>/*@@BAUDIO@@*/</script>
+<script>/*@@BAPP@@*/</script>
+<script>/*@@IREAL@@*/</script>
+<script>/*@@PAGER@@*/</script>
+<script>/*@@LIBAPP@@*/</script>
+<script>/*@@FOLK@@*/</script>
+<script>/*@@MXL@@*/</script>
+<script>/*@@ABC@@*/</script>
+<script>/*@@PLAYCORE@@*/</script>
+<script>/*@@PERFAPP@@*/</script>
+<script>/*@@TRANSAPP@@*/</script>
+<script>/*@@PITCHAPP@@*/</script>
+<script>/*@@APP@@*/</script>
+</body>
+</html>

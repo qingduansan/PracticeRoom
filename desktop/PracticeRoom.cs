@@ -4,6 +4,8 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Threading.Tasks;
 using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -11,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Practice Room 练习室")]
 [assembly: AssemblyProduct("Practice Room")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 
 namespace PracticeRoom
 {
@@ -124,6 +126,22 @@ namespace PracticeRoom
                     cw.ContainsFullScreenElementChanged += (o, a) => SetFull(cw.ContainsFullScreenElement);
                     cw.DocumentTitleChanged += (o, a) => { };
                     cw.NewWindowRequested += (o, a) => { a.Handled = true; };
+                    // 页面请求下载网页（iReal 歌单导入）：消息格式 "fetch\n<id>\n<url>"，回复 "fetch\n<id>\n<1|0>\n<内容或错误>"
+                    cw.WebMessageReceived += (o, a) =>
+                    {
+                        string m; try { m = a.TryGetWebMessageAsString(); } catch { return; }
+                        if (m == null) return;
+                        string[] p = m.Split(new[] { '\n' }, 3);
+                        if (p.Length < 3 || p[0] != "fetch") return;
+                        string id = p[1], url = p[2];
+                        Task.Run(() =>
+                        {
+                            string res; bool ok = false;
+                            try { res = FetchText(url); ok = true; }
+                            catch (Exception ex) { res = ex.Message; }
+                            BeginInvoke(new Action(() => { try { web.CoreWebView2.PostWebMessageAsString("fetch\n" + id + "\n" + (ok ? "1" : "0") + "\n" + res); } catch { } }));
+                        });
+                    };
                     // 只对本程序自己的页面允许麦克风（节奏练习的振幅显示与复盘）
                     cw.PermissionRequested += (o, a) =>
                     {
@@ -154,6 +172,30 @@ namespace PracticeRoom
                 }
             };
             KeyPreview = true;
+        }
+
+        /* 只允许 http / https，最多 20 MB；使用系统代理设置 */
+        static string FetchText(string url)
+        {
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) throw new Exception("只支持 http / https 网址");
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(u);
+            req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) PracticeRoom";
+            req.Timeout = 30000; req.ReadWriteTimeout = 30000;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var s = resp.GetResponseStream())
+            using (var ms = new MemoryStream())
+            {
+                var buf = new byte[65536]; int n;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ms.Write(buf, 0, n);
+                    if (ms.Length > 20 * 1024 * 1024) throw new Exception("网页太大（超过 20 MB）");
+                }
+                return System.Text.Encoding.UTF8.GetString(ms.ToArray());
+            }
         }
 
         void SetFull(bool full)

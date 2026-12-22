@@ -25,7 +25,13 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+import org.json.JSONObject;
 
 /**
  * Practice Room 安卓版：用系统 WebView 加载打包在 assets/ 里的页面。
@@ -199,5 +205,42 @@ public class MainActivity extends Activity {
         /* 页面告诉原生：当前是否在视奏练习页（决定翻页键 / 音量键是否用来换谱） */
         @JavascriptInterface
         public void setSightPage(boolean on) { onSightPage = on; }
+        /* 下载网页文本（iReal 歌单导入）：后台线程下载，完成后回调 window.__prFetchDone(id, ok, text) */
+        @JavascriptInterface
+        public void fetchText(final String id, final String url) {
+            new Thread(() -> {
+                boolean ok = false; String res;
+                try { res = download(url, 5); ok = true; }
+                catch (Exception e) { res = String.valueOf(e.getMessage()); }
+                final String js = "window.__prFetchDone && window.__prFetchDone(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(res) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+    }
+
+    /* 只允许 http / https，最多 20 MB；手动跟随重定向（含 http ↔ https） */
+    private static String download(String url, int hops) throws Exception {
+        URL u = new URL(url);
+        if (!"https".equals(u.getProtocol()) && !"http".equals(u.getProtocol())) throw new Exception("只支持 http / https 网址");
+        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        try {
+            c.setConnectTimeout(30000); c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) PracticeRoom");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400 && hops > 0) {
+                String loc = c.getHeaderField("Location");
+                if (loc != null) return download(new URL(u, loc).toString(), hops - 1);
+            }
+            if (code >= 400) throw new Exception("HTTP " + code);
+            try (InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                    if (o.size() > 20 * 1024 * 1024) throw new Exception("网页太大（超过 20 MB）");
+                }
+                return new String(o.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally { c.disconnect(); }
     }
 }

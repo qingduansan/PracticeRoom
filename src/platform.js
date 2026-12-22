@@ -8,7 +8,26 @@
 (function () {
   'use strict';
   const isAndroid = typeof window.PRAndroid !== 'undefined';
-  window.SRPlatform = { isAndroid };
+  const wv2 = !isAndroid && window.chrome && window.chrome.webview;
+
+  /* ---------- 下载网页文本（绕过跨域限制，由原生层下载）：iReal 歌单导入用 ---------- */
+  const pending = {}; let seq = 0;
+  const done = (id, ok, text) => { const p = pending[id]; if (!p) return; delete pending[id]; clearTimeout(p.t); if (ok) p.res(text); else p.rej(new Error(text || '下载失败')); };
+  window.__prFetchDone = done;
+  if (wv2) wv2.addEventListener('message', (e) => {
+    const m = typeof e.data === 'string' ? e.data : ''; if (!m.startsWith('fetch\n')) return;
+    const a = m.indexOf('\n', 6), b = m.indexOf('\n', a + 1);
+    done(m.slice(6, a), m.slice(a + 1, b) === '1', m.slice(b + 1));
+  });
+  function fetchText(url) {
+    if (!isAndroid && !wv2) return fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }); // 普通浏览器：多半会被跨域拦下
+    return new Promise((res, rej) => {
+      const id = 'f' + (++seq);
+      pending[id] = { res, rej, t: setTimeout(() => done(id, false, '超时（60 秒）'), 60000) };
+      if (isAndroid) window.PRAndroid.fetchText(id, url); else wv2.postMessage('fetch\n' + id + '\n' + url);
+    });
+  }
+  window.SRPlatform = { isAndroid, fetchText, canFetch: !!(isAndroid || wv2) };
   if (!isAndroid) return;
   document.documentElement.classList.add('android');
 

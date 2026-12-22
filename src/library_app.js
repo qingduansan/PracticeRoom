@@ -26,8 +26,8 @@
   async function load() { lib = (await kvGet('lib')) || { playlists: [], favs: {}, recent: [] }; lib.favs = lib.favs || {}; lib.recent = lib.recent || []; return lib; }
   const saveLib = () => kvSet('lib', lib);
 
-  async function importText(text, srcName) {
-    const pls = SRIReal.findPlaylists(text);
+  async function importText(text, srcName) { return importPlaylists(SRIReal.findPlaylists(text), srcName); }
+  async function importPlaylists(pls, srcName) {
     if (!pls.length) throw new Error('没有找到 iReal Pro 歌单链接（irealb://…）');
     let added = 0, songs = 0;
     pls.forEach((pl) => {
@@ -56,7 +56,13 @@
   function renderEmpty(root) {
     root.appendChild(h(`<div class="card libempty">
       <h3 style="margin-top:0">导入 iReal Pro 歌单</h3>
-      <p class="hint">曲库需要你自己从 iReal Pro 官网或论坛获取歌单，导入后只保存在本机。</p>
+      <p class="hint">歌单由你的设备直接从 iReal Pro 官网或论坛下载，导入后只保存在本机。</p>
+      <div class="libweb">
+        <div class="row" style="margin:0"><button class="btn primary" id="libWebOfficial">🌐 从 iReal Pro 官网导入</button><span class="hint" style="margin:0">Jazz、Brazilian、Latin、Blues、Pop、Country 等主歌单</span></div>
+        <div class="row" style="margin:10px 0 0"><input type="url" id="libWebUrl" placeholder="或粘贴论坛帖子 / 网页地址（https://forums.irealpro.com/…）" style="flex:1;min-width:240px"><button class="btn" id="libWebGo">读取</button></div>
+        <div id="libWebList"></div>
+      </div>
+      <details class="hint" style="margin-top:14px"><summary>其他导入方式（离线 / 手动）</summary>
       <ol class="hint" style="line-height:1.9">
         <li>打开 <b>irealpro.com/main-playlists</b>，按 <b>Ctrl + S</b> 保存网页（“网页，仅 HTML”）；</li>
         <li>或者在歌单链接上右键“复制链接”（以 irealb:// 开头）；</li>
@@ -64,6 +70,7 @@
       </ol>
       <div class="row"><button class="btn primary" id="libPick">📂 选择文件（.html / .txt）</button><button class="btn" id="libPaste">📋 粘贴链接</button></div>
       <div class="libdrop" id="libDrop">也可以把文件拖到这里</div>
+      </details>
     </div>`));
     bindImport(root);
   }
@@ -87,12 +94,67 @@
       if (!t) return;
       try { const r = await importText(t, '粘贴'); sh().toast(`已导入 ${r.lists} 个歌单、${r.songs} 首`); view = 'lists'; render(); } catch (e) { sh().toast(e.message); }
     };
+    bindWeb(root);
     const drop = root.querySelector('#libDrop');
     if (drop) {
       drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
       drop.ondragleave = () => drop.classList.remove('over');
       drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); doFiles([...e.dataTransfer.files]); };
     }
+  }
+
+  /* ---------- 从网页导入：原生层下载网页 → 找出歌单 → 勾选导入 ---------- */
+  const OFFICIAL = 'https://www.irealpro.com/main-playlists/';
+  function bindWeb(root) {
+    const box = root.querySelector('#libWebList'), urlIn = root.querySelector('#libWebUrl');
+    if (!box) return;
+    const P = window.SRPlatform || {};
+    if (!P.canFetch) box.innerHTML = '<p class="hint">当前是普通浏览器，网页导入多半会被浏览器的跨域限制拦下；Windows 版和安卓版可以正常使用。</p>';
+    async function read(url, btn) {
+      url = (url || '').trim();
+      if (!/^https?:\/\//i.test(url)) { sh().toast('请输入以 http:// 或 https:// 开头的网址'); return; }
+      const label = btn.textContent; btn.disabled = true; btn.textContent = '读取中…';
+      box.innerHTML = '<p class="hint">正在下载网页…（歌单较大，可能需要十几秒）</p>';
+      try {
+        const text = await P.fetchText(url);
+        const pls = groupSingles(SRIReal.findPlaylists(text), url);
+        if (!pls.length) { box.innerHTML = '<p class="hint">这个网页里没有找到 iReal Pro 歌单链接（irealb://…）。论坛帖子需要登录才能看到的链接无法读取。</p>'; return; }
+        showPicks(text, pls, url);
+      } catch (e) {
+        box.innerHTML = `<p class="hint">读取失败：${esc(String(e.message).replace(/[。.\s]+$/, ''))}。请检查网络；如果官网打不开，可以用下方「其他导入方式」。</p>`;
+      } finally { btn.disabled = false; btn.textContent = label; }
+    }
+    /* 论坛帖子里常见单曲链接（没有歌单名）：合并成一个「<页面名> 单曲」歌单，避免几十个「iReal 歌单 · 1 首」 */
+    function groupSingles(pls, url) {
+      const singles = pls.filter((p) => p.name === 'iReal 歌单'), rest = pls.filter((p) => p.name !== 'iReal 歌单');
+      if (!singles.length) return rest;
+      const seen = new Set(), songs = [];
+      singles.forEach((p) => p.songs.forEach((x) => { const k = x.title + '|' + x.composer; if (!seen.has(k)) { seen.add(k); songs.push(x); } }));
+      let page = ''; try { page = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || '').replace(/\.\d+$/, '').replace(/[-_]+/g, ' ').trim(); } catch (e) { /* */ }
+      if (singles.length === 1 && songs.length === 1) return rest.concat([{ name: songs[0].title, songs }]);
+      return rest.concat([{ name: (page ? page.replace(/\b\w/g, (c) => c.toUpperCase()) + ' · ' : '') + '单曲', songs }]);
+    }
+    function showPicks(text, pls, url) {
+      const have = new Set((lib.playlists || []).map((p) => p.name));
+      box.innerHTML = '';
+      const list = h('<div class="libpicks"></div>');
+      pls.forEach((pl, i) => list.appendChild(h(`<label class="libpick"><input type="checkbox" data-i="${i}" ${have.has(pl.name) ? '' : 'checked'}> ${LIST_ICON(pl.name)} <b>${esc(pl.name)}</b> <span class="hint" style="margin:0">${pl.songs.length} 首${have.has(pl.name) ? ' · 已导入（再次导入会更新）' : ''}</span></label>`)));
+      box.appendChild(list);
+      const bar = h('<div class="row" style="margin:10px 0 0"><button class="btn primary" id="libWebImport">导入所选</button><button class="btn" id="libWebAll">全选</button></div>');
+      box.appendChild(bar);
+      bar.querySelector('#libWebAll').onclick = () => list.querySelectorAll('input').forEach((c) => { c.checked = true; });
+      bar.querySelector('#libWebImport').onclick = async () => {
+        const names = [...list.querySelectorAll('input:checked')].map((c) => pls[+c.dataset.i].name);
+        if (!names.length) { sh().toast('请至少勾选一个歌单'); return; }
+        try {
+          const r = await importPlaylists(pls.filter((p) => names.includes(p.name)), new URL(url).hostname);
+          sh().toast(`已导入 ${r.lists} 个歌单、${r.songs} 首`); view = 'lists'; render();
+        } catch (e) { sh().toast(e.message); }
+      };
+    }
+    const off = root.querySelector('#libWebOfficial'); off.onclick = () => read(OFFICIAL, off);
+    const go = root.querySelector('#libWebGo'); go.onclick = () => read(urlIn.value, go);
+    urlIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); read(urlIn.value, go); } e.stopPropagation(); };
   }
 
   const LIST_ICON = (n) => (/jazz/i.test(n) ? '🎷' : /brazil/i.test(n) ? '🇧🇷' : /latin/i.test(n) ? '💃' : /blues/i.test(n) ? '🎸' : /pop/i.test(n) ? '🎤' : /country/i.test(n) ? '🤠' : '📒');

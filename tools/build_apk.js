@@ -29,7 +29,7 @@ const flat = path.join(OUT, 'res.zip');
 run(path.join(BT, 'aapt2.exe'), ['compile', '--dir', path.join(A, 'res'), '-o', flat]);
 const gen = path.join(OUT, 'gen'); fs.mkdirSync(gen);
 const unsigned = path.join(OUT, 'app.unsigned.apk');
-run(path.join(BT, 'aapt2.exe'), ['link', '-o', unsigned, '-I', JAR, '--manifest', path.join(A, 'AndroidManifest.xml'), '--java', gen, flat, '--auto-add-overlay', '--min-sdk-version', '24', '--target-sdk-version', '29', '--version-code', '1', '--version-name', '2.0']);
+run(path.join(BT, 'aapt2.exe'), ['link', '-o', unsigned, '-I', JAR, '--manifest', path.join(A, 'AndroidManifest.xml'), '--java', gen, flat, '--auto-add-overlay', '--min-sdk-version', '24', '--target-sdk-version', '29', '--version-code', '2', '--version-name', '2.1']);
 // 4) 编译 Java → dex
 const cls = path.join(OUT, 'classes'); fs.mkdirSync(cls);
 const srcs = [];

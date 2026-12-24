@@ -28,6 +28,7 @@
   const fresh = () => ({ a: 0, b: 8, loop: true, viewStart: 0, viewLen: 30, rate: 1, lead: 0, gap: 0, vol: 1, markers: [], joinNext: 0, echo: false, semi: 0, cents: 0, eq: 'full', notes: [] });
   let S = fresh();
   let loopCount = 0, waiting = null, statusTimer = null, raf = 0, dragging = null;
+  let full = false; // 全曲播放：从头放到尾，暂时不管 A/B 循环（A/B 与分段保持不变）
 
   const storeKey = () => 'srtrans:' + fileKey;
   function save() { try { localStorage.setItem(storeKey(), JSON.stringify(S)); } catch (e) { /* */ } }
@@ -51,7 +52,7 @@
     if (b < a) [a, b] = [b, a];
     S.a = clamp(a, 0, dur()); S.b = clamp(b, 0, dur());
     if (S.b - S.a < 0.05) S.b = Math.min(dur(), S.a + 0.05);
-    loopCount = 0; ensureVisible(S.a, S.b); save(); ui();
+    full = false; loopCount = 0; ensureVisible(S.a, S.b); save(); ui();
   }
   function ensureVisible(a, b) {
     if (b - a > S.viewLen * 0.9) S.viewLen = Math.min(dur(), Math.ceil((b - a) * 1.25));
@@ -410,6 +411,7 @@
     $('txLen').textContent = (S.b - S.a).toFixed(2) + 's';
     $('txCnt').textContent = loopCount;
     $('txLoop').classList.toggle('on', S.loop);
+    $('txFull').classList.toggle('on', full); $('txFull').textContent = full ? '⏹ 退出全曲' : '🎵 全曲播放';
     $('txEcho').classList.toggle('on', !!S.echo);
     $('txGap').disabled = !!S.echo;
     $('txRate').value = S.rate; $('txRateV').textContent = Math.round(S.rate * 100) + '%';
@@ -445,16 +447,26 @@
   function restart(keepPlaying) {
     cancelWait();
     const wasPlaying = keepPlaying ?? !au.paused;
-    au.currentTime = loopStart();
+    au.currentTime = full ? 0 : loopStart();
     if (wasPlaying) au.play().catch(() => {});
     uiPlay();
+  }
+  /* 全曲播放：从 0:00 正常播放到结尾；再按一次回到 A/B 循环 */
+  function playFull(on) {
+    if (!cur) return;
+    cancelWait();
+    full = on ?? !full;
+    if (full) { routeAudio(); au.currentTime = 0; S.viewStart = 0; au.play().catch(() => {}); status('全曲播放：从头放到尾（A/B 循环暂停，区间保留）'); }
+    else { au.currentTime = loopStart(); status('回到 A/B 循环'); }
+    ui(); uiPlay();
   }
   function togglePlay() {
     if (!cur) return;
     if (waiting) { cancelWait(); au.pause(); uiPlay(); return; }
     if (au.paused) {
       routeAudio();
-      if (S.loop && (au.currentTime >= S.b || au.currentTime < loopStart() - 0.01)) au.currentTime = loopStart();
+      if (full) { if (au.currentTime >= dur() - 0.05) au.currentTime = 0; }
+      else if (S.loop && (au.currentTime >= S.b || au.currentTime < loopStart() - 0.01)) au.currentTime = loopStart();
       au.play().catch(() => {});
     } else au.pause();
   }
@@ -474,7 +486,7 @@
     raf = 0;
     if (!active) return;
     if (cur) {
-      if (!au.paused && S.loop && au.currentTime >= S.b) onLoopEnd();
+      if (!au.paused && S.loop && !full && au.currentTime >= S.b) onLoopEnd();
       $('txNow').textContent = fmt(au.currentTime);
       const nn = noteAt(au.currentTime), nt = nn ? nn.text : '';
       if (nt !== tick.lastNote || nn !== tick.lastN) { tick.lastNote = nt; tick.lastN = nn; $('txCurNote').textContent = nt || '—'; renderNotes(); }
@@ -487,10 +499,13 @@
     raf = requestAnimationFrame(tick);
   }
   // 窗口在后台时 requestAnimationFrame 停止，用定时器兜底循环
-  setInterval(() => { if (active && cur && document.hidden && !au.paused && S.loop && au.currentTime >= S.b) onLoopEnd(); }, 20);
+  setInterval(() => { if (active && cur && document.hidden && !au.paused && S.loop && !full && au.currentTime >= S.b) onLoopEnd(); }, 20);
   au.addEventListener('play', () => uiPlay()); au.addEventListener('pause', () => uiPlay());
   au.addEventListener('loadedmetadata', () => ui());
-  au.addEventListener('ended', () => { if (S.loop) { onLoopEnd(); if (!waiting) au.play().catch(() => {}); } });
+  au.addEventListener('ended', () => {
+    if (full) { full = false; au.currentTime = loopStart(); if (active) { ui(); uiPlay(); status('全曲播放完毕'); } return; }
+    if (S.loop) { onLoopEnd(); if (!waiting) au.play().catch(() => {}); }
+  });
 
   function nudge(which, d) {
     if (which === 'a') S.a = clamp(S.a + d, 0, S.b - 0.05); else S.b = clamp(S.b + d, S.a + 0.05, dur());
@@ -671,6 +686,7 @@
     document.querySelectorAll('#trans [data-rate]').forEach((b) => { b.onclick = () => setRate(b.dataset.rate); });
     $('txPlay').onclick = togglePlay;
     $('txToA').onclick = () => restart();
+    $('txFull').onclick = () => playFull();
     $('txLoop').onclick = () => { S.loop = !S.loop; save(); ui(); };
     $('txRate').oninput = (e) => setRate(e.target.value);
     $('txLead').onchange = (e) => { S.lead = clamp(+e.target.value || 0, 0, 10); save(); ui(); };
@@ -738,7 +754,7 @@
       if (!dragging) return;
       const d = dragging; dragging = null;
       if (d.mode === 'new' && !d.moved) { cancelWait(); au.currentTime = clamp(d.t0, 0, dur()); uiPlay(); }
-      else { loopCount = 0; save(); restart(); }
+      else { full = false; loopCount = 0; save(); restart(); }
       ui();
     });
     zm.addEventListener('wheel', (e) => {
@@ -771,6 +787,7 @@
       switch (e.key.toLowerCase()) {
         case ' ': togglePlay(); break;
         case 'r': restart(); break;
+        case 'w': playFull(); break;
         case 'l': S.loop = !S.loop; save(); ui(); break;
         case 'm': addMarker(); break;
         case 'e': $('txEcho').click(); break;

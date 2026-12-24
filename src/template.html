@@ -629,6 +629,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:8px}
       <div class="sorow">
         <button class="btn primary" id="txPlay">▶ 播放</button>
         <button class="btn" id="txToA" title="R">⏮ 回到起点</button>
+        <button class="btn" id="txFull" title="W：从头正常播放整首，不受 A/B 循环影响；再按一次回到循环">🎵 全曲播放</button>
         <span class="solbl">当前</span><span class="soval" id="txNow">0:00.00</span>
         <div class="sosep"></div>
         <button class="btn on" id="txLoop" title="L">🔁 循环</button>
@@ -698,6 +699,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:8px}
           <tr><td><kbd>Z</kbd> <kbd>X</kbd></td><td>A 左移 / 右移 0.1s（Shift = 0.02s）</td><td><kbd>C</kbd> <kbd>V</kbd></td><td>B 左移 / 右移 0.1s（Shift = 0.02s）</td></tr>
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>后退 / 前进 2s（Shift = 0.5s）</td><td><kbd>-</kbd> <kbd>=</kbd></td><td>减速 / 加速 5%</td></tr>
           <tr><td><kbd>E</kbd></td><td>跟唱模式开关</td><td><kbd>J</kbd></td><td>当前段连下一段</td></tr>
+          <tr><td><kbd>W</kbd></td><td>全曲播放（从头到尾，再按回到循环）</td><td></td><td></td></tr>
           <tr><td><kbd>K</kbd></td><td>在当前时间标注和弦 / 文字（扒带）</td><td><kbd>A</kbd></td><td>分析 A–B 区间（扒带）</td></tr>
           <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>移调 −1 / +1 半音</td><td></td><td></td></tr>
         </table>
